@@ -1,0 +1,90 @@
+diff --git a/desktop/src/gpus.rs b/desktop/src/gpus.rs
+index e6d6310..b7879d2 100644
+--- a/desktop/src/gpus.rs
++++ b/desktop/src/gpus.rs
+@@ -112,9 +112,19 @@ fn listed() -> Vec<SystemGpu> {
+ /// artwork, ten seconds as the window came back to the front. Half leaves the rest for the
+ /// canvas's own textures, the window and the system; at 1280 MiB or less the canvas takes the
+ /// device for one of little memory (its history's older steps kept compressed off the GPU).
++///
++/// A card with room to spare gives them more than 2 GiB: all but 3 GiB of its own memory, up to
++/// seven tenths of it (5 GiB on one of 8). Held to 2 GiB there, an artwork of more layers than fit
++/// (86 of 2389 x 4560) had them brought back from their compressed copies each time the caches
++/// were remade: 300 to 550 ms at a layer shown or hidden, with most of the card's memory unused.
+ pub fn layers_on_card(dedicated: Option<u64>, most: u64) -> u64 {
+     const LEAST: u64 = 256 << 20;
+-    dedicated.map_or(most, |d| (d / 2).clamp(LEAST, most))
++    /// What a card with room to spare keeps for everything but the layers.
++    const LEFT: u64 = 3 << 30;
++    dedicated.map_or(most, |d| {
++        let roomy = d.saturating_sub(LEFT).min(d / 10 * 7);
++        (d / 2).clamp(LEAST, most).max(roomy)
++    })
+ }
+ 
+ #[cfg(test)]
+@@ -134,7 +144,8 @@ mod tests {
+     const GB: u64 = 1 << 30;
+ 
+     /// A card of 1 GB gives the layers 512 MiB, one of 2 GB 1 GiB (both taken for devices of little
+-    /// memory), 4 GB or more the 2 GiB they always had; unknown, 2 GiB as before.
++    /// memory), 4 GB the 2 GiB they always had, 6 GB or more all but 3 GiB, up to seven tenths;
++    /// unknown, 2 GiB as before.
+     #[test]
+     fn the_layers_take_half_a_cards_own_memory() {
+         let most = 2 * GB;
+@@ -142,7 +153,10 @@ mod tests {
+         assert_eq!(layers_on_card(Some(2 * GB), most), GB);
+         assert_eq!(layers_on_card(Some(3 * GB), most), 1536 * MB);
+         assert_eq!(layers_on_card(Some(4 * GB), most), most);
+-        assert_eq!(layers_on_card(Some(8 * GB), most), most);
++        assert_eq!(layers_on_card(Some(5 * GB), most), most);
++        assert_eq!(layers_on_card(Some(6 * GB), most), 3 * GB);
++        assert_eq!(layers_on_card(Some(8 * GB), most), 5 * GB);
++        assert_eq!(layers_on_card(Some(24 * GB), most), 24 * GB / 10 * 7);
+         assert_eq!(layers_on_card(Some(256 * MB), most), 256 * MB);
+         assert_eq!(layers_on_card(None, most), most);
+     }
+diff --git a/desktop/src/main.rs b/desktop/src/main.rs
+index 3a66d9a..b16b520 100644
+--- a/desktop/src/main.rs
++++ b/desktop/src/main.rs
+@@ -196,15 +196,17 @@ pub static NvOptimusEnablement: u32 = 1;
+ pub static AmdPowerXpressRequestHighPerformance: u32 = 1;
+ 
+ /// What the layers' textures may take on the GPU, bytes: past it, the layers not worked on are kept
+-/// compressed in memory until needed. A graphics card's (see [`layers_on_gpu`]).
++/// compressed in memory until needed. The most on a GPU that shares the computer's memory, and on a
++/// graphics card without room to spare or whose memory isn't known (see [`layers_on_gpu`]).
+ const LAYERS_ON_GPU: u64 = 2 << 30;
+ /// The least they may take on a GPU that shares the computer's memory.
+ const LAYERS_ON_SHARED_GPU_LEAST: u64 = 512 << 20;
+ 
+ /// What the layers' textures may take on the GPU (see [`LAYERS_ON_GPU`]), on a GPU that has its own
+ /// memory (`dedicated`, bytes, where the system says) or `shares` the computer's `memory` (bytes,
+-/// none if the system doesn't say). A graphics card holds half its own memory of them, up to 2 GiB
+-/// (see [`gpus::layers_on_card`]). An integrated GPU has at most half the computer's memory (as
++/// none if the system doesn't say). A graphics card holds half its own memory of them, up to 2 GiB,
++/// or more with room to spare (see [`gpus::layers_on_card`]).
++/// An integrated GPU has at most half the computer's memory (as
+ /// Windows gives it), which the system and every other app draw on too, and running out of it loses
+ /// the device (wgpu loses it on a copy it can't make room for): its layers take an eighth of the
+ /// computer's memory, 512 MiB to 2 GiB. A laptop of 8 GB gives them 1 GiB, which the canvas takes
+@@ -2334,7 +2336,7 @@ mod tests {
+     /// A graphics card's layers take half its own memory, as the system tells it: the report's GT
+     /// 710 (1 or 2 GB) took 2 GiB of layers, more than it had, and its frames waited on Windows
+     /// moving textures over the bus. Its 1 GB gives 512 MiB, 2 GB 1 GiB (both within the canvas's
+-    /// device of little memory, 1280 MiB), and 4 GB or more 2 GiB as before.
++    /// device of little memory, 1280 MiB), 4 GB 2 GiB as before, and 8 GB 5 GiB.
+     #[test]
+     fn a_graphics_card_gives_the_layers_half_its_own_memory() {
+         use super::layers_on_gpu;
+@@ -2344,7 +2346,7 @@ mod tests {
+             assert_eq!(layers_on_gpu(false, memory, Some(2 * GB)), GB);
+             assert!(layers_on_gpu(false, memory, Some(2 * GB)) <= 1280 << 20);
+             assert_eq!(layers_on_gpu(false, memory, Some(4 * GB)), 2 * GB);
+-            assert_eq!(layers_on_gpu(false, memory, Some(8 * GB)), 2 * GB);
++            assert_eq!(layers_on_gpu(false, memory, Some(8 * GB)), 5 * GB);
+         }
+     }
+ }
