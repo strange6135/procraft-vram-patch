@@ -68,3 +68,7 @@ RTX 5060 笔记本（8 GB）、Vulkan，画布 2389×4560。
 `ProCraft-VRAM-Patch.cmd` 是 v1：另存一个上限固定的 ProCraft，不会动态调节。建议改用助手。助手也能配合 v1 生成的程序使用。
 
 [`layers-on-card.patch`](layers-on-card.patch) 是 v1 对应的源码改法，基于官方 main 的 `0c29d4d1`，还没有编译和测试。
+
+## 许可证
+
+[MIT](LICENSE)：可以自由使用、修改和分享，保留版权声明即可。`layers-on-card.patch` 含有 ProCraft 的少量源码，那部分沿用 ProCraft 自己的许可证（MIT 或 Apache-2.0）。

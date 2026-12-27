@@ -68,3 +68,7 @@ The ideas come from these; the code was written anew:
 `ProCraft-VRAM-Patch.cmd` is v1: it saves a copy of ProCraft with a fixed higher limit and does not adapt. The helper is recommended, and also works with a program made by v1.
 
 [`layers-on-card.patch`](layers-on-card.patch) is the source change for v1, based on `0c29d4d1` of the official main. It has not been compiled or tested.
+
+## Licence
+
+[MIT](LICENSE): use, change and share it freely, keeping the copyright notice. `layers-on-card.patch` contains a little of ProCraft's source, which stays under ProCraft's own licence (MIT or Apache-2.0).
