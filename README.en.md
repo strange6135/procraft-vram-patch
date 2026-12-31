@@ -29,6 +29,9 @@ It does not check version numbers: it looks for the VRAM setting inside the prog
 
 - official 0.0.8-beta, 0.0.9-beta and the 0.0.9 nightly 20261224
 - the A7 Chinese portable build (based on 0.0.8-beta)
+- the A10 and A11 Chinese portable builds (based on 0.0.9-beta; A11 needs helper v2.0.1 or later)
+
+A11 has a higher limit built in (4827 MB on an 8 GB card), so you can normally do without the helper. That limit is set once at startup and does not change when other programs need VRAM; use the helper with it if you want ProCraft to give VRAM back while you stream or record. On A11, attaching, raising the limit and finding an open artwork were tested; competing for VRAM with another program was not.
 
 0.0.7 and older are not supported. Later versions will probably work, but the helper needs an update if this part of ProCraft changes. Cards under 4 GB are left as they are.
 

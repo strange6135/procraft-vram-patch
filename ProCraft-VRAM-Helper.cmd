@@ -38,7 +38,7 @@ try {
     $at = [ProCraftVram.Helper]::Locate($exe)
     $p = Find-Running $exe
     if ($at -eq 0) {
-        Say (L "没在这个程序里认出 ProCraft 的显存设置，助手不会改动任何东西。`n`n$exe`n`n如果它确实是 ProCraft，可能是 0.0.7 或更早的版本，请更新后再试。" "ProCraft's VRAM setting was not recognised in this program, so nothing will be changed.`n`n$exe`n`nIf it is ProCraft, it may be 0.0.7 or older: please update it.")
+        Say (L "没在这个程序里认出 ProCraft 的显存设置，助手不会改动任何东西。`n`n$exe`n`n如果它确实是 ProCraft，可能是 0.0.7 或更早的版本，也可能是助手还不认识的新版本。" "ProCraft's VRAM setting was not recognised in this program, so nothing will be changed.`n`n$exe`n`nIf it is ProCraft, it may be 0.0.7 or older, or a newer build this helper does not know yet.")
         return
     }
     [IO.File]::WriteAllText($keep, $exe)
@@ -217,10 +217,19 @@ namespace ProCraftVram
                     {
                         if (d[i + 1] != 0x8d || !RipOperand(d, i) || !wanted.Contains((long)s.Va + i + 7 + BitConverter.ToInt32(d, i + 3))) continue;
                         // 写完日志，紧接着就把上限存进全局变量：mov [rip+x], r64
+                        // 有的版本（如 A11）把这一步单独编成一个小函数：call 过去，开头就是 mov [rip+x], rcx; ret
                         for (int j = i + 7; j < i + 0x400 && j + 7 <= d.Length; j++)
                         {
-                            if (d[j + 1] != 0x89 || !RipOperand(d, j)) continue;
-                            long to = (long)s.Va + j + 7 + BitConverter.ToInt32(d, j + 3);
+                            int k = j;
+                            if (d[j] == 0xe8)
+                            {
+                                long into = (long)j + 5 + BitConverter.ToInt32(d, j + 1);
+                                if (into < 0 || into + 8 > d.Length) continue;
+                                k = (int)into;
+                                if (d[k] != 0x48 || d[k + 1] != 0x89 || d[k + 2] != 0x0d || d[k + 7] != 0xc3) continue;
+                            }
+                            else if (d[j + 1] != 0x89 || !RipOperand(d, j)) continue;
+                            long to = (long)s.Va + k + 7 + BitConverter.ToInt32(d, k + 3);
                             Section w = sections.Find(x => to >= x.Va && to + 8 <= (long)x.Va + x.Size);
                             if (w != null && (w.Flags & 0x80000000) != 0 && to % 8 == 0) { found.Add((uint)to); break; }
                         }
